@@ -30,7 +30,10 @@
   }
 
   async function apiFetch(path, options = {}) {
-    const base = (window.API_BASE || "").replace(/\/+$/, "");
+    let base = (window.API_BASE || "").trim().replace(/\/+$/, "");
+    if (base && !/^https?:\/\//i.test(base)) {
+      base = `https://${base}`;
+    }
     const headers = {
       "Content-Type": "application/json",
       "ngrok-skip-browser-warning": "1",
@@ -565,7 +568,11 @@
       renderRandomArtists();
       await Promise.all([loadPlaylists(), loadSongs(true)]);
     } catch (err) {
-      document.getElementById("user-badge").textContent = "Auth Error";
+      document.getElementById("user-badge").textContent = "Error";
+      const container = document.getElementById("playlists-container");
+      if (container) {
+        container.innerHTML = `<div class="card muted">Failed to connect: ${err.message}</div>`;
+      }
       showToast(err.message);
     }
   }
