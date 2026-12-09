@@ -17,6 +17,7 @@
     songs: [],
     songsTotal: 0,
     songsOffset: 0,
+    currentFilterIds: new Set(),
     selectedSongIds: new Set(),
     randomGenreIds: new Set(),
     randomArtists: new Set(),
@@ -445,37 +446,18 @@
       updateSongsSelectionUI();
     });
 
-    document.getElementById("songs-select-all").addEventListener("change", async (evt) => {
-      const chkEl = evt.target;
-      const checked = chkEl.checked;
-      chkEl.disabled = true;
-      try {
-        const q = document.getElementById("song-search").value.trim();
-        const genreId = document.getElementById("song-genre-filter").value;
-        const artist = document.getElementById("song-artist-filter").value;
-        const params = new URLSearchParams();
-        if (q) params.set("q", q);
-        if (genreId) params.set("genre_id", genreId);
-        if (artist) params.set("artist", artist);
-
-        const data = await apiFetch(`/api/songs/ids?${params.toString()}`);
-        const allIds = data.ids || [];
-        allIds.forEach((sid) => {
-          if (checked) state.selectedSongIds.add(sid);
-          else state.selectedSongIds.delete(sid);
-        });
-        document.querySelectorAll("#songs-container input[type='checkbox']").forEach((c) => {
-          c.checked = checked;
-        });
-        updateSongsSelectionUI();
-        if (checked && allIds.length > state.songs.length) {
-          showToast(`Selected all ${allIds.length} matching songs`);
-        }
-      } catch (err) {
-        chkEl.checked = !checked;
-        showToast(err.message);
-      } finally {
-        chkEl.disabled = false;
+    document.getElementById("songs-select-all").addEventListener("change", (evt) => {
+      const checked = evt.target.checked;
+      state.currentFilterIds.forEach((sid) => {
+        if (checked) state.selectedSongIds.add(sid);
+        else state.selectedSongIds.delete(sid);
+      });
+      document.querySelectorAll("#songs-container input[type='checkbox']").forEach((c) => {
+        c.checked = checked;
+      });
+      updateSongsSelectionUI();
+      if (checked && state.currentFilterIds.size > state.songs.length) {
+        showToast(`Selected all ${state.currentFilterIds.size} matching songs`);
       }
     });
 
@@ -539,35 +521,56 @@
     const genreId = document.getElementById("song-genre-filter").value;
     const artist = document.getElementById("song-artist-filter").value;
 
-    const params = new URLSearchParams({
-      offset: String(state.songsOffset),
-      limit: "50",
-    });
-    if (q) params.set("q", q);
-    if (genreId) params.set("genre_id", genreId);
-    if (artist) params.set("artist", artist);
+    const filterParams = new URLSearchParams();
+    if (q) filterParams.set("q", q);
+    if (genreId) filterParams.set("genre_id", genreId);
+    if (artist) filterParams.set("artist", artist);
 
-    const data = await apiFetch(`/api/songs?${params.toString()}`);
-    state.songsTotal = data.total;
-    state.songs = state.songs.concat(data.items);
-    state.songsOffset = state.songs.length;
+    const pageParams = new URLSearchParams(filterParams);
+    pageParams.set("offset", String(state.songsOffset));
+    pageParams.set("limit", "50");
+
+    if (reset) {
+      const [pageData, idsData] = await Promise.all([
+        apiFetch(`/api/songs?${pageParams.toString()}`),
+        apiFetch(`/api/songs/ids?${filterParams.toString()}`),
+      ]);
+      state.songsTotal = pageData.total;
+      state.songs = pageData.items;
+      state.songsOffset = state.songs.length;
+      state.currentFilterIds = new Set(idsData.ids || []);
+    } else {
+      const data = await apiFetch(`/api/songs?${pageParams.toString()}`);
+      state.songsTotal = data.total;
+      state.songs = state.songs.concat(data.items);
+      state.songsOffset = state.songs.length;
+    }
     renderSongsList();
   }
 
   function updateSongsSelectionUI() {
-    const count = state.selectedSongIds.size;
-    document.getElementById("songs-selected-count").textContent = `${count} selected`;
+    const totalSelected = state.selectedSongIds.size;
+    const filterTotal = state.songsTotal;
+    let matchedSelected = 0;
+    state.currentFilterIds.forEach((id) => {
+      if (state.selectedSongIds.has(id)) matchedSelected += 1;
+    });
 
-    const hasSelection = count > 0;
+    const label =
+      totalSelected > matchedSelected
+        ? `${matchedSelected} / ${filterTotal} (${totalSelected} total)`
+        : `${matchedSelected} / ${filterTotal} selected`;
+    document.getElementById("songs-selected-count").textContent = label;
+
+    const hasSelection = totalSelected > 0;
     document.getElementById("btn-clear-song-sel").disabled = !hasSelection;
     document.getElementById("btn-add-to-existing").disabled = !hasSelection;
     document.getElementById("btn-create-from-songs").disabled = !hasSelection;
 
     const selectAllChk = document.getElementById("songs-select-all");
     if (selectAllChk) {
-      const total = state.songsTotal;
-      selectAllChk.checked = total > 0 && count >= total;
-      selectAllChk.indeterminate = count > 0 && count < total;
+      selectAllChk.checked = filterTotal > 0 && matchedSelected === filterTotal;
+      selectAllChk.indeterminate = matchedSelected > 0 && matchedSelected < filterTotal;
     }
   }
 
