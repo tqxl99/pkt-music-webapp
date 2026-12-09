@@ -50,96 +50,119 @@
     <main class="content">
       <!-- PLAYLISTS TAB -->
       <section id="tab-playlists" class="tab-panel active">
-        <div id="playlist-list-view">
-          <div class="toolbar-row">
-            <div class="filter-pills" id="owner-filter">
-              <button class="pill active" data-owner="ALL">All</button>
-              <button class="pill" data-owner="PT">PT</button>
-              <button class="pill" data-owner="KT">KT</button>
+        <div id="playlist-list-view" class="panel-view">
+          <div class="panel-top">
+            <div class="toolbar-row">
+              <div class="filter-pills" id="owner-filter">
+                <button class="pill active" data-owner="ALL">All</button>
+                <button class="pill" data-owner="PT">PT</button>
+                <button class="pill" data-owner="KT">KT</button>
+              </div>
+              <button id="btn-refresh-playlists" class="btn-secondary icon-only" title="Refresh Playlists">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                </svg>
+              </button>
             </div>
-            <button id="btn-refresh-playlists" class="btn-secondary icon-only" title="Refresh Playlists">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
-                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-              </svg>
-            </button>
           </div>
-          <div id="playlists-container" class="stack"></div>
+          <div id="playlists-container" class="scroll-list stack"></div>
         </div>
 
-        <div id="playlist-detail-view" class="hidden">
-          <div class="detail-header">
-            <button id="btn-back-playlists" class="btn-secondary">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="15 18 9 12 15 6"/>
-              </svg>
-              <span>Back</span>
-            </button>
-            <div class="detail-title-wrap">
-              <h2 id="detail-title"></h2>
-              <div id="detail-meta" class="muted"></div>
+        <div id="playlist-detail-view" class="panel-view hidden">
+          <div class="panel-top">
+            <div class="detail-header">
+              <button id="btn-back-playlists" class="btn-secondary">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 18 9 12 15 6"/>
+                </svg>
+                <span>Back</span>
+              </button>
+              <div class="detail-title-wrap">
+                <h2 id="detail-title"></h2>
+                <div id="detail-meta" class="muted"></div>
+              </div>
+            </div>
+            <div class="action-bar" id="detail-actions"></div>
+            <div id="detail-select-bar" class="selection-bar hidden">
+              <label class="select-all-label">
+                <input id="detail-select-all" type="checkbox" />
+                <span>Select All</span>
+              </label>
+              <span id="detail-selected-count" class="muted">0 selected</span>
             </div>
           </div>
-
-          <div class="action-bar" id="detail-actions"></div>
-          <div id="detail-items" class="stack"></div>
+          <div id="detail-items" class="scroll-list stack"></div>
         </div>
       </section>
 
       <!-- SONGS TAB -->
       <section id="tab-songs" class="tab-panel">
-        <div class="search-box">
-          <input id="song-search" type="search" placeholder="Search title or artist..." />
-          <div class="filters-grid">
-            <select id="song-genre-filter"><option value="">All Genres</option></select>
-            <select id="song-artist-filter"><option value="">All Artists</option></select>
+        <div class="panel-top">
+          <div class="search-box">
+            <input id="song-search" type="search" placeholder="Search title or artist..." />
+            <div class="filters-grid">
+              <select id="song-genre-filter"><option value="">All Genres</option></select>
+              <select id="song-artist-filter"><option value="">All Artists</option></select>
+            </div>
           </div>
+
+          <div id="songs-selection-bar" class="selection-bar">
+            <div class="selection-left">
+              <label class="select-all-label">
+                <input id="songs-select-all" type="checkbox" />
+                <span>Select All</span>
+              </label>
+              <span id="songs-selected-count" class="muted">0 selected</span>
+            </div>
+            <div class="selection-actions">
+              <button id="btn-clear-song-sel" class="btn-secondary" disabled>Clear</button>
+              <button id="btn-add-to-existing" class="btn-secondary" disabled>Add to Playlist</button>
+              <button id="btn-create-from-songs" class="btn-primary" disabled>Create Playlist</button>
+            </div>
+          </div>
+
+          <div id="songs-total" class="muted small-meta"></div>
         </div>
 
-        <div id="songs-selection-bar" class="selection-bar hidden">
-          <span id="songs-selected-count">0 selected</span>
-          <div class="selection-actions">
-            <button id="btn-clear-song-sel" class="btn-secondary">Clear</button>
-            <button id="btn-add-to-existing" class="btn-secondary">Add to Playlist</button>
-            <button id="btn-create-from-songs" class="btn-primary">Create Playlist</button>
-          </div>
+        <div class="scroll-list stack">
+          <div id="songs-container" class="stack"></div>
+          <button id="btn-load-more-songs" class="btn-secondary full-width hidden">Load More</button>
         </div>
-
-        <div id="songs-total" class="muted small-meta"></div>
-        <div id="songs-container" class="stack"></div>
-        <button id="btn-load-more-songs" class="btn-secondary full-width hidden">Load More</button>
       </section>
 
       <!-- RANDOM TAB -->
       <section id="tab-random" class="tab-panel">
-        <div class="card stack">
-          <div class="field-group">
-            <label>Playlist Prefix</label>
-            <select id="random-prefix"></select>
-          </div>
+        <div class="scroll-list">
+          <div class="card stack">
+            <div class="field-group">
+              <label>Playlist Prefix</label>
+              <select id="random-prefix"></select>
+            </div>
 
-          <div class="field-group">
-            <label>Song Count (1 - 200)</label>
-            <input id="random-count" type="number" min="1" max="200" value="30" />
-          </div>
+            <div class="field-group">
+              <label>Song Count (1 - 200)</label>
+              <input id="random-count" type="number" min="1" max="200" value="30" />
+            </div>
 
-          <div class="field-group">
-            <label>Genres (leave empty for all)</label>
-            <div id="random-genres" class="chip-grid"></div>
-          </div>
+            <div class="field-group">
+              <label>Genres (leave empty for all)</label>
+              <div id="random-genres" class="chip-grid"></div>
+            </div>
 
-          <div class="field-group">
-            <label>Artists (leave empty for all)</label>
-            <input id="random-artist-search" type="search" placeholder="Filter artists..." />
-            <div id="random-artists" class="chip-grid scroll-chips"></div>
-          </div>
+            <div class="field-group">
+              <label>Artists (leave empty for all)</label>
+              <input id="random-artist-search" type="search" placeholder="Filter artists..." />
+              <div id="random-artists" class="chip-grid scroll-chips"></div>
+            </div>
 
-          <button id="btn-create-random" class="btn-primary full-width">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
-            </svg>
-            <span>Create Random Playlist</span>
-          </button>
+            <button id="btn-create-random" class="btn-primary full-width">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
+              </svg>
+              <span>Create Random Playlist</span>
+            </button>
+          </div>
         </div>
       </section>
     </main>

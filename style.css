@@ -5,7 +5,7 @@
   --border: #30363d;
   --text: #e6edf3;
   --muted: #8b949e;
-  --accent: #58a6ff;
+  --accent: #2ea043;
   --primary: #238636;
   --primary-hover: #2ea043;
   --danger: #b62324;
@@ -18,11 +18,22 @@
   font-size: 14px;
 }
 
-body {
+html, body {
   margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .hidden {
@@ -42,9 +53,7 @@ body {
   padding: 12px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 20;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -75,6 +84,7 @@ body {
   padding: 8px 12px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .tab-btn {
@@ -97,15 +107,45 @@ body {
 }
 
 .content {
-  padding: 12px 14px 80px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px 14px 0;
 }
 
 .tab-panel {
   display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .tab-panel.active {
-  display: block;
+  display: flex;
+}
+
+.panel-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel-top {
+  flex-shrink: 0;
+  padding-bottom: 10px;
+}
+
+.scroll-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 24px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .stack {
@@ -118,7 +158,6 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
 }
 
 .filter-pills {
@@ -137,8 +176,8 @@ body {
 }
 
 .pill.active {
-  background: var(--accent);
-  color: #0d1117;
+  background: var(--primary);
+  color: #ffffff;
 }
 
 button {
@@ -148,10 +187,15 @@ button {
   gap: 6px;
   border: none;
   border-radius: 8px;
-  padding: 9px 14px;
+  padding: 8px 12px;
   cursor: pointer;
   font-weight: 600;
   color: var(--text);
+}
+
+button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .btn-primary {
@@ -159,7 +203,7 @@ button {
   color: #ffffff;
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
 }
 
@@ -254,14 +298,14 @@ button {
 }
 
 .small-meta {
-  margin: 8px 0;
+  margin: 6px 0 0;
 }
 
 .detail-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .detail-title-wrap {
@@ -279,7 +323,7 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 input[type="text"],
@@ -299,7 +343,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .filters-grid {
@@ -314,11 +358,25 @@ select {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
-  background: #132235;
-  border: 1px solid var(--accent);
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
+}
+
+.selection-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.select-all-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
 }
 
 .selection-actions {
@@ -359,17 +417,39 @@ select {
 }
 
 .chip.selected {
-  background: #132235;
+  background: #122b1b;
   border-color: var(--accent);
-  color: var(--accent);
+  color: #7ee787;
 }
 
+/* Custom green-accent checkbox with crisp white checkmark */
 input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+  border: 1.5px solid #484f58;
+  background-color: var(--surface);
   cursor: pointer;
   flex-shrink: 0;
+  margin: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 13px 13px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+input[type="checkbox"]:checked {
+  background-color: var(--primary);
+  border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+}
+
+input[type="checkbox"]:indeterminate {
+  background-color: var(--primary);
+  border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='3.2' stroke-linecap='round'%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E");
 }
 
 .modal-backdrop {

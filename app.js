@@ -12,6 +12,7 @@
     playlists: [],
     ownerFilter: "ALL",
     currentPlaylist: null,
+    currentPlaylistItems: [],
     selectedItemSongIds: new Set(),
     songs: [],
     songsTotal: 0,
@@ -156,12 +157,32 @@
   async function openPlaylistDetail(playlistId) {
     const data = await apiFetch(`/api/playlists/${playlistId}/items`);
     state.currentPlaylist = data.playlist;
+    state.currentPlaylistItems = data.items || [];
     state.selectedItemSongIds.clear();
 
     document.getElementById("playlist-list-view").classList.add("hidden");
     document.getElementById("playlist-detail-view").classList.remove("hidden");
 
-    renderPlaylistDetail(data.playlist, data.items);
+    renderPlaylistDetail(data.playlist, state.currentPlaylistItems);
+  }
+
+  function updateDetailSelectionUI() {
+    const total = state.currentPlaylistItems.length;
+    const selCount = state.selectedItemSongIds.size;
+    const countEl = document.getElementById("detail-selected-count");
+    if (countEl) countEl.textContent = `${selCount} selected`;
+
+    const remBtn = document.getElementById("btn-remove-selected-items");
+    if (remBtn) {
+      remBtn.textContent = selCount > 0 ? `Remove (${selCount})` : "Remove";
+      remBtn.disabled = selCount === 0;
+    }
+
+    const selectAllChk = document.getElementById("detail-select-all");
+    if (selectAllChk) {
+      selectAllChk.checked = total > 0 && selCount === total;
+      selectAllChk.indeterminate = selCount > 0 && selCount < total;
+    }
   }
 
   function renderPlaylistDetail(pl, items) {
@@ -201,13 +222,32 @@
       actions.appendChild(delBtn);
     }
 
+    const selectBar = document.getElementById("detail-select-bar");
     if (pl.can_edit) {
       const remBtn = document.createElement("button");
       remBtn.id = "btn-remove-selected-items";
-      remBtn.className = "btn-danger hidden";
-      remBtn.textContent = "Remove Selected (0)";
+      remBtn.className = "btn-danger";
+      remBtn.textContent = "Remove";
+      remBtn.disabled = true;
       remBtn.onclick = () => removeSelectedItems(pl);
       actions.appendChild(remBtn);
+
+      selectBar.classList.remove("hidden");
+      const selectAllChk = document.getElementById("detail-select-all");
+      selectAllChk.onchange = () => {
+        if (selectAllChk.checked) {
+          items.forEach((it) => state.selectedItemSongIds.add(it.song_id));
+        } else {
+          state.selectedItemSongIds.clear();
+        }
+        document.querySelectorAll("#detail-items input[type='checkbox']").forEach((c) => {
+          c.checked = selectAllChk.checked;
+        });
+        updateDetailSelectionUI();
+      };
+      updateDetailSelectionUI();
+    } else {
+      selectBar.classList.add("hidden");
     }
 
     const listEl = document.getElementById("detail-items");
@@ -225,14 +265,11 @@
       if (pl.can_edit) {
         const chk = document.createElement("input");
         chk.type = "checkbox";
+        chk.checked = state.selectedItemSongIds.has(it.song_id);
         chk.onchange = () => {
           if (chk.checked) state.selectedItemSongIds.add(it.song_id);
           else state.selectedItemSongIds.delete(it.song_id);
-          const remBtn = document.getElementById("btn-remove-selected-items");
-          if (remBtn) {
-            remBtn.textContent = `Remove Selected (${state.selectedItemSongIds.size})`;
-            remBtn.classList.toggle("hidden", state.selectedItemSongIds.size === 0);
-          }
+          updateDetailSelectionUI();
         };
         row.appendChild(chk);
       }
@@ -335,7 +372,22 @@
 
     document.getElementById("btn-clear-song-sel").addEventListener("click", () => {
       state.selectedSongIds.clear();
-      renderSongsList();
+      document.querySelectorAll("#songs-container input[type='checkbox']").forEach((c) => {
+        c.checked = false;
+      });
+      updateSongsSelectionUI();
+    });
+
+    document.getElementById("songs-select-all").addEventListener("change", (evt) => {
+      const checked = evt.target.checked;
+      state.songs.forEach((song) => {
+        if (checked) state.selectedSongIds.add(song.id);
+        else state.selectedSongIds.delete(song.id);
+      });
+      document.querySelectorAll("#songs-container input[type='checkbox']").forEach((c) => {
+        c.checked = checked;
+      });
+      updateSongsSelectionUI();
     });
 
     document.getElementById("btn-create-from-songs").addEventListener("click", () => {
@@ -413,10 +465,26 @@
     renderSongsList();
   }
 
+  function updateSongsSelectionUI() {
+    const count = state.selectedSongIds.size;
+    document.getElementById("songs-selected-count").textContent = `${count} selected`;
+
+    const hasSelection = count > 0;
+    document.getElementById("btn-clear-song-sel").disabled = !hasSelection;
+    document.getElementById("btn-add-to-existing").disabled = !hasSelection;
+    document.getElementById("btn-create-from-songs").disabled = !hasSelection;
+
+    const selectAllChk = document.getElementById("songs-select-all");
+    if (selectAllChk) {
+      const visibleCount = state.songs.length;
+      const visibleSelected = state.songs.filter((s) => state.selectedSongIds.has(s.id)).length;
+      selectAllChk.checked = visibleCount > 0 && visibleSelected === visibleCount;
+      selectAllChk.indeterminate = visibleSelected > 0 && visibleSelected < visibleCount;
+    }
+  }
+
   function renderSongsList() {
-    const selBar = document.getElementById("songs-selection-bar");
-    selBar.classList.toggle("hidden", state.selectedSongIds.size === 0);
-    document.getElementById("songs-selected-count").textContent = `${state.selectedSongIds.size} selected`;
+    updateSongsSelectionUI();
     document.getElementById("songs-total").textContent = `Showing ${state.songs.length} of ${state.songsTotal} songs`;
 
     const container = document.getElementById("songs-container");
@@ -430,8 +498,7 @@
       chk.onchange = () => {
         if (chk.checked) state.selectedSongIds.add(song.id);
         else state.selectedSongIds.delete(song.id);
-        selBar.classList.toggle("hidden", state.selectedSongIds.size === 0);
-        document.getElementById("songs-selected-count").textContent = `${state.selectedSongIds.size} selected`;
+        updateSongsSelectionUI();
       };
 
       const main = document.createElement("div");
@@ -563,6 +630,11 @@
       state.genres = genres;
       state.artists = artists;
       document.getElementById("user-badge").textContent = `${me.user.name}${me.user.is_admin ? " (Admin)" : ""}`;
+      const ownerFilterEl = document.getElementById("owner-filter");
+      if (ownerFilterEl && !me.user.is_admin) {
+        state.ownerFilter = me.user.key;
+        ownerFilterEl.classList.add("hidden");
+      }
       populateMetaDropdowns();
       renderRandomGenres();
       renderRandomArtists();
