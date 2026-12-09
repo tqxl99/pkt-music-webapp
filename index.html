@@ -6,8 +6,8 @@
   <title>PKT Music Manager</title>
   <link rel="icon" type="image/png" href="logo.png" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="style.css" />
-  <script src="config.js"></script>
+  <link rel="stylesheet" href="style.css?v=1.7.0" />
+  <script src="config.js?v=1.7.0"></script>
 </head>
 <body>
   <div id="app">
@@ -124,6 +124,7 @@
               <span id="songs-selected-count" class="muted">0 selected</span>
             </div>
             <div class="selection-actions">
+              <button id="btn-toggle-checked-only" class="btn-secondary">Checked Only</button>
               <button id="btn-clear-song-sel" class="btn-secondary" disabled>Clear</button>
               <button id="btn-add-to-existing" class="btn-secondary" disabled>Add to Playlist</button>
               <button id="btn-create-from-songs" class="btn-primary" disabled>Create Playlist</button>
@@ -202,6 +203,6 @@
     <div id="toast" class="toast hidden"></div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=1.7.0"></script>
 </body>
 </html>

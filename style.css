@@ -220,6 +220,11 @@ button:disabled {
   color: var(--text);
 }
 
+.btn-secondary.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
 .btn-danger {
   background: var(--danger);
   color: #ffffff;

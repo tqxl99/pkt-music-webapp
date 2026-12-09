@@ -19,6 +19,7 @@
     songsOffset: 0,
     currentFilterIds: new Set(),
     selectedSongIds: new Set(),
+    showCheckedOnly: false,
     randomGenreIds: new Set(),
     randomArtists: new Set(),
   };
@@ -438,8 +439,20 @@
     document.getElementById("song-artist-filter").addEventListener("change", () => loadSongs(true));
     document.getElementById("btn-load-more-songs").addEventListener("click", () => loadSongs(false));
 
+    document.getElementById("btn-toggle-checked-only").addEventListener("click", () => {
+      state.showCheckedOnly = !state.showCheckedOnly;
+      document
+        .getElementById("btn-toggle-checked-only")
+        .classList.toggle("active", state.showCheckedOnly);
+      loadSongs(true);
+    });
+
     document.getElementById("btn-clear-song-sel").addEventListener("click", () => {
       state.selectedSongIds.clear();
+      if (state.showCheckedOnly) {
+        loadSongs(true);
+        return;
+      }
       document.querySelectorAll("#songs-container input[type='checkbox']").forEach((c) => {
         c.checked = false;
       });
@@ -521,6 +534,43 @@
     const genreId = document.getElementById("song-genre-filter").value;
     const artist = document.getElementById("song-artist-filter").value;
 
+    if (state.showCheckedOnly) {
+      const selectedIds = Array.from(state.selectedSongIds);
+      if (!selectedIds.length) {
+        state.songsTotal = 0;
+        state.songs = [];
+        state.songsOffset = 0;
+        state.currentFilterIds = new Set();
+        renderSongsList();
+        return;
+      }
+      const data = await apiFetch("/api/songs/by-ids", {
+        method: "POST",
+        body: JSON.stringify({ song_ids: selectedIds }),
+      });
+      let items = data.items || [];
+      if (genreId) {
+        items = items.filter((s) => String(s.genre_id) === String(genreId));
+      }
+      if (artist) {
+        items = items.filter((s) => (s.artist || "").split("&").map((a) => a.trim()).includes(artist));
+      }
+      if (q) {
+        const lq = q.toLowerCase();
+        items = items.filter(
+          (s) =>
+            (s.title || "").toLowerCase().includes(lq) ||
+            (s.artist || "").toLowerCase().includes(lq)
+        );
+      }
+      state.songsTotal = items.length;
+      state.songs = items;
+      state.songsOffset = items.length;
+      state.currentFilterIds = new Set(items.map((s) => s.id));
+      renderSongsList();
+      return;
+    }
+
     const filterParams = new URLSearchParams();
     if (q) filterParams.set("q", q);
     if (genreId) filterParams.set("genre_id", genreId);
@@ -580,6 +630,10 @@
 
     const container = document.getElementById("songs-container");
     container.innerHTML = "";
+    if (!state.songs.length) {
+      const emptyMsg = state.showCheckedOnly ? "No checked songs." : "No matching songs found.";
+      container.innerHTML = `<div class="card muted">${emptyMsg}</div>`;
+    }
     state.songs.forEach((song) => {
       const row = document.createElement("div");
       row.className = "list-item";
