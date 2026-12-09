@@ -17,6 +17,7 @@
     songs: [],
     songsTotal: 0,
     songsOffset: 0,
+    songCache: new Map(),
     currentFilterIds: new Set(),
     selectedSongIds: new Set(),
     showCheckedOnly: false,
@@ -534,68 +535,80 @@
     const genreId = document.getElementById("song-genre-filter").value;
     const artist = document.getElementById("song-artist-filter").value;
 
-    if (state.showCheckedOnly) {
-      const selectedIds = Array.from(state.selectedSongIds);
-      if (!selectedIds.length) {
-        state.songsTotal = 0;
-        state.songs = [];
-        state.songsOffset = 0;
-        state.currentFilterIds = new Set();
+    try {
+      if (state.showCheckedOnly) {
+        const selectedIds = Array.from(state.selectedSongIds);
+        if (!selectedIds.length) {
+          state.songsTotal = 0;
+          state.songs = [];
+          state.songsOffset = 0;
+          state.currentFilterIds = new Set();
+          renderSongsList();
+          return;
+        }
+        let items = [];
+        try {
+          const data = await apiFetch("/api/songs/by-ids", {
+            method: "POST",
+            body: JSON.stringify({ song_ids: selectedIds }),
+          });
+          items = data.items || [];
+          items.forEach((s) => state.songCache.set(s.id, s));
+        } catch (err) {
+          // Fallback to locally cached songs if server hasn't restarted with /api/songs/by-ids yet
+          items = selectedIds
+            .map((id) => state.songCache.get(id))
+            .filter(Boolean);
+          if (!items.length) {
+            showToast(`Restart Bot server to load checked songs (${err.message})`);
+          }
+        }
+        if (q) {
+          const lq = q.toLowerCase();
+          items = items.filter(
+            (s) =>
+              (s.title || "").toLowerCase().includes(lq) ||
+              (s.artist || "").toLowerCase().includes(lq)
+          );
+        }
+        state.songsTotal = items.length;
+        state.songs = items;
+        state.songsOffset = items.length;
+        state.currentFilterIds = new Set(items.map((s) => s.id));
         renderSongsList();
         return;
       }
-      const data = await apiFetch("/api/songs/by-ids", {
-        method: "POST",
-        body: JSON.stringify({ song_ids: selectedIds }),
-      });
-      let items = data.items || [];
-      if (genreId) {
-        items = items.filter((s) => String(s.genre_id) === String(genreId));
+
+      const filterParams = new URLSearchParams();
+      if (q) filterParams.set("q", q);
+      if (genreId) filterParams.set("genre_id", genreId);
+      if (artist) filterParams.set("artist", artist);
+
+      const pageParams = new URLSearchParams(filterParams);
+      pageParams.set("offset", String(state.songsOffset));
+      pageParams.set("limit", "50");
+
+      if (reset) {
+        const [pageData, idsData] = await Promise.all([
+          apiFetch(`/api/songs?${pageParams.toString()}`),
+          apiFetch(`/api/songs/ids?${filterParams.toString()}`),
+        ]);
+        state.songsTotal = pageData.total;
+        state.songs = pageData.items;
+        state.songs.forEach((s) => state.songCache.set(s.id, s));
+        state.songsOffset = state.songs.length;
+        state.currentFilterIds = new Set(idsData.ids || []);
+      } else {
+        const data = await apiFetch(`/api/songs?${pageParams.toString()}`);
+        state.songsTotal = data.total;
+        data.items.forEach((s) => state.songCache.set(s.id, s));
+        state.songs = state.songs.concat(data.items);
+        state.songsOffset = state.songs.length;
       }
-      if (artist) {
-        items = items.filter((s) => (s.artist || "").split("&").map((a) => a.trim()).includes(artist));
-      }
-      if (q) {
-        const lq = q.toLowerCase();
-        items = items.filter(
-          (s) =>
-            (s.title || "").toLowerCase().includes(lq) ||
-            (s.artist || "").toLowerCase().includes(lq)
-        );
-      }
-      state.songsTotal = items.length;
-      state.songs = items;
-      state.songsOffset = items.length;
-      state.currentFilterIds = new Set(items.map((s) => s.id));
       renderSongsList();
-      return;
+    } catch (err) {
+      showToast(err.message);
     }
-
-    const filterParams = new URLSearchParams();
-    if (q) filterParams.set("q", q);
-    if (genreId) filterParams.set("genre_id", genreId);
-    if (artist) filterParams.set("artist", artist);
-
-    const pageParams = new URLSearchParams(filterParams);
-    pageParams.set("offset", String(state.songsOffset));
-    pageParams.set("limit", "50");
-
-    if (reset) {
-      const [pageData, idsData] = await Promise.all([
-        apiFetch(`/api/songs?${pageParams.toString()}`),
-        apiFetch(`/api/songs/ids?${filterParams.toString()}`),
-      ]);
-      state.songsTotal = pageData.total;
-      state.songs = pageData.items;
-      state.songsOffset = state.songs.length;
-      state.currentFilterIds = new Set(idsData.ids || []);
-    } else {
-      const data = await apiFetch(`/api/songs?${pageParams.toString()}`);
-      state.songsTotal = data.total;
-      state.songs = state.songs.concat(data.items);
-      state.songsOffset = state.songs.length;
-    }
-    renderSongsList();
   }
 
   function updateSongsSelectionUI() {
