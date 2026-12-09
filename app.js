@@ -84,8 +84,47 @@
         document.querySelectorAll(".tab-panel").forEach((p) => {
           p.classList.toggle("active", p.id === `tab-${tab}`);
         });
+        updateJumpControlsVisibility();
       });
     });
+  }
+
+  function getActiveScrollList() {
+    const activeTab = document.querySelector(".tab-panel.active");
+    if (!activeTab) return null;
+    if (activeTab.id === "tab-songs") return document.getElementById("songs-scroll-list");
+    if (activeTab.id === "tab-playlists") {
+      const detail = document.getElementById("playlist-detail-view");
+      if (detail && !detail.classList.contains("hidden")) {
+        return document.getElementById("detail-items");
+      }
+      return document.getElementById("playlists-container");
+    }
+    return null;
+  }
+
+  function updateJumpControlsVisibility() {
+    const el = getActiveScrollList();
+    const box = document.getElementById("jump-controls");
+    if (!box) return;
+    if (!el) {
+      box.classList.add("hidden");
+      return;
+    }
+    const scrollable = el.scrollHeight > el.clientHeight + 120;
+    box.classList.toggle("hidden", !scrollable);
+  }
+
+  function setupJumpControls() {
+    document.getElementById("btn-jump-top").addEventListener("click", () => {
+      const el = getActiveScrollList();
+      if (el) el.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    document.getElementById("btn-jump-bottom").addEventListener("click", () => {
+      const el = getActiveScrollList();
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    });
+    window.addEventListener("resize", updateJumpControlsVisibility);
   }
 
   // ---------- Playlists ----------
@@ -105,12 +144,38 @@
     });
 
     document.getElementById("btn-refresh-playlists").addEventListener("click", loadPlaylists);
+    document.getElementById("btn-new-playlist").addEventListener("click", promptCreateEmptyPlaylist);
     document.getElementById("btn-back-playlists").addEventListener("click", () => {
       state.currentPlaylist = null;
       document.getElementById("playlist-detail-view").classList.add("hidden");
       document.getElementById("playlist-list-view").classList.remove("hidden");
       loadPlaylists();
     });
+  }
+
+  function promptCreateEmptyPlaylist() {
+    if (!state.me) return;
+    const prefixes = state.me.allowed_prefixes || [state.me.user.key];
+    const opts = prefixes.map((p) => `<option value="${p}">${p} - ...</option>`).join("");
+    openModal(
+      "New Playlist",
+      `
+        <div class="field-group"><label>Prefix</label><select id="empty-pl-prefix">${opts}</select></div>
+        <div class="field-group"><label>Playlist Name</label><input id="empty-pl-name" type="text" placeholder="My Playlist" /></div>
+      `,
+      async (body) => {
+        const prefix = body.querySelector("#empty-pl-prefix").value;
+        const name = body.querySelector("#empty-pl-name").value.trim();
+        if (!name) throw new Error("Playlist name is required");
+        const res = await apiFetch("/api/playlists", {
+          method: "POST",
+          body: JSON.stringify({ prefix, name, song_ids: [] }),
+        });
+        showToast(`Created ${res.playlist.name}`);
+        await loadPlaylists();
+        await openPlaylistDetail(res.playlist.id);
+      }
+    );
   }
 
   async function loadPlaylists() {
@@ -152,6 +217,7 @@
       row.addEventListener("click", () => openPlaylistDetail(pl.id));
       container.appendChild(row);
     });
+    requestAnimationFrame(updateJumpControlsVisibility);
   }
 
   async function openPlaylistDetail(playlistId) {
@@ -294,6 +360,7 @@
       }
       listEl.appendChild(row);
     });
+    requestAnimationFrame(updateJumpControlsVisibility);
   }
 
   function promptCopyPlaylist(pl) {
@@ -378,16 +445,38 @@
       updateSongsSelectionUI();
     });
 
-    document.getElementById("songs-select-all").addEventListener("change", (evt) => {
-      const checked = evt.target.checked;
-      state.songs.forEach((song) => {
-        if (checked) state.selectedSongIds.add(song.id);
-        else state.selectedSongIds.delete(song.id);
-      });
-      document.querySelectorAll("#songs-container input[type='checkbox']").forEach((c) => {
-        c.checked = checked;
-      });
-      updateSongsSelectionUI();
+    document.getElementById("songs-select-all").addEventListener("change", async (evt) => {
+      const chkEl = evt.target;
+      const checked = chkEl.checked;
+      chkEl.disabled = true;
+      try {
+        const q = document.getElementById("song-search").value.trim();
+        const genreId = document.getElementById("song-genre-filter").value;
+        const artist = document.getElementById("song-artist-filter").value;
+        const params = new URLSearchParams();
+        if (q) params.set("q", q);
+        if (genreId) params.set("genre_id", genreId);
+        if (artist) params.set("artist", artist);
+
+        const data = await apiFetch(`/api/songs/ids?${params.toString()}`);
+        const allIds = data.ids || [];
+        allIds.forEach((sid) => {
+          if (checked) state.selectedSongIds.add(sid);
+          else state.selectedSongIds.delete(sid);
+        });
+        document.querySelectorAll("#songs-container input[type='checkbox']").forEach((c) => {
+          c.checked = checked;
+        });
+        updateSongsSelectionUI();
+        if (checked && allIds.length > state.songs.length) {
+          showToast(`Selected all ${allIds.length} matching songs`);
+        }
+      } catch (err) {
+        chkEl.checked = !checked;
+        showToast(err.message);
+      } finally {
+        chkEl.disabled = false;
+      }
     });
 
     document.getElementById("btn-create-from-songs").addEventListener("click", () => {
@@ -476,10 +565,9 @@
 
     const selectAllChk = document.getElementById("songs-select-all");
     if (selectAllChk) {
-      const visibleCount = state.songs.length;
-      const visibleSelected = state.songs.filter((s) => state.selectedSongIds.has(s.id)).length;
-      selectAllChk.checked = visibleCount > 0 && visibleSelected === visibleCount;
-      selectAllChk.indeterminate = visibleSelected > 0 && visibleSelected < visibleCount;
+      const total = state.songsTotal;
+      selectAllChk.checked = total > 0 && count >= total;
+      selectAllChk.indeterminate = count > 0 && count < total;
     }
   }
 
@@ -519,6 +607,7 @@
 
     const loadMoreBtn = document.getElementById("btn-load-more-songs");
     loadMoreBtn.classList.toggle("hidden", state.songs.length >= state.songsTotal);
+    requestAnimationFrame(updateJumpControlsVisibility);
   }
 
   // ---------- Random Tab ----------
@@ -616,6 +705,7 @@
 
   async function init() {
     setupTabs();
+    setupJumpControls();
     setupPlaylistFilters();
     setupSongsTab();
     setupRandomTab();

@@ -158,6 +158,14 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .filter-pills {
@@ -482,6 +490,31 @@ input[type="checkbox"]:indeterminate {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
+}
+
+.jump-controls {
+  position: fixed;
+  right: 16px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 35;
+}
+
+.jump-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 999px;
+  background: rgba(33, 38, 45, 0.92);
+  color: var(--text);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.jump-btn:hover {
+  background: var(--primary);
+  color: #ffffff;
 }
 
 .toast {
